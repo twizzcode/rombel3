@@ -79,6 +79,12 @@ test.describe('Alur Votify', () => {
     await page.getByRole('button', { name: 'Kirim suara', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Ya, kirim suara' }).click();
     await expect(page).toHaveURL(/\/success$/);
+    await page.goto('/dashboard');
+    await page.getByRole('link', { name: 'Lihat bukti suara' }).click();
+    await expect(page.getByRole('heading', { name: 'Pilihanmu per kategori' })).toBeVisible();
+    await expect(page.getByText('Kandidat Alfa & Kandidat Beta', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Lihat live count' }).click();
+    await expect(page.getByText('Unggul sementara')).toBeVisible();
     const replay = await page.request.post(`/api/events/${eventId}/ballot/submit`, { headers: origin, data: { reviewedAt: '' } });
     expect(replay.status()).toBe(200);
     expect((await page.request.put(`/api/events/${eventId}/ballot/answers/${categoryId}`, { headers: origin, data: { candidateIds: candidates.map((c: { id: string }) => c.id), isAbstained: false } })).status()).toBe(409);
@@ -87,7 +93,9 @@ test.describe('Alur Votify', () => {
     const adminPage = await admin.newPage();
     await credentials(adminPage, adminUsername, adminPassword);
     await expect(adminPage).toHaveURL(/\/admin$/);
-    expect((await adminPage.request.get(`/api/admin/events/${eventId}/results`)).status()).toBe(409);
+    const live = await adminPage.request.get(`/api/admin/events/${eventId}/results`);
+    expect(live.status()).toBe(200);
+    expect(await live.json()).toMatchObject({ totalBallots: 1, categories: [{ name: 'Duo Uji', ranking: [{ votes: 1 }] }] });
     for (const action of ['close', 'publish']) expect((await adminPage.request.post(`/api/admin/events/${eventId}/${action}`, { headers: origin })).status()).toBe(200);
     const csv = await adminPage.request.get(`/api/admin/events/${eventId}/export`);
     expect(csv.status()).toBe(200);

@@ -34,7 +34,7 @@ async function handle(request: Request, context: Context) {
     if (path.length === 3 && method === 'GET') {
       if (action === 'categories') return json(event.categories);
       if (action === 'ballot') return json(await getBallot(event.id, user.id));
-      if (action === 'results') return json(await getResults(event.id, false));
+      if (action === 'results') return json(await getResults(event.id, { role: 'VOTER', id: user.id }));
     }
     if (path.length === 4 && action === 'participation' && part === 'me' && method === 'GET') {
       const ballot = await getBallot(event.id, user.id);

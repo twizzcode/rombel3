@@ -24,11 +24,11 @@ export default async function DashboardPage() {
         const deadline = active ? event.endsAt : status === 'SCHEDULED' ? event.startsAt : null;
         const ballot = event.ballots[0];
         const base = `/events/${encodeURIComponent(event.slug)}`;
-        const href = status === 'PUBLISHED' ? `${base}/results` : ballot?.status === 'SUBMITTED' ? `${base}/success` : `${base}/vote`;
+        const href = ballot?.status === 'SUBMITTED' ? `${base}/success` : status === 'PUBLISHED' ? `${base}/results` : `${base}/vote`;
         return <li key={event.id} className="panel flex min-w-0 flex-col overflow-hidden"><div className="relative isolate flex min-h-28 items-start justify-between gap-2 overflow-hidden border-b border-border bg-[#1c1530] p-5"><div className="v-grid absolute inset-0 -z-20" aria-hidden /><Media src={event.bannerUrl} className="absolute inset-0 -z-10 size-full object-cover opacity-60" /><div className="absolute inset-0 -z-10 bg-linear-to-b from-black/35 to-transparent" aria-hidden /><Status status={status} /><span className="grid size-9 place-items-center rounded-lg border border-primary/30 bg-[#25193b] text-accent"><CalendarRange size={19} aria-hidden /></span></div>
           <div className="flex flex-1 flex-col items-start gap-3 p-5"><h3 className="break-words text-xl font-black tracking-tight">{event.title}</h3><p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{event.description}</p><EventDates {...event} />
             <p className="flex items-center gap-2 text-xs text-muted-foreground"><Layers3 size={15} aria-hidden /> {event._count.categories} kategori{ballot?.status === 'SUBMITTED' ? ' · Suara terkirim' : ballot ? ` · ${ballot._count.answers} terjawab` : ''}</p>{deadline && <Countdown deadline={deadline.toISOString()} label={active ? 'Voting tutup dalam' : 'Voting buka dalam'} />}
-            <Link href={href} className="v-btn v-outline mt-auto w-full justify-between">{status === 'PUBLISHED' ? 'Lihat hasil' : ballot?.status === 'SUBMITTED' ? 'Lihat bukti suara' : active && ballot ? 'Lanjutkan voting' : 'Buka event'}<ChevronRight size={17} aria-hidden /></Link>
+            <Link href={href} className="v-btn v-outline mt-auto w-full justify-between">{ballot?.status === 'SUBMITTED' ? 'Lihat bukti suara' : status === 'PUBLISHED' ? 'Lihat hasil' : active && ballot ? 'Lanjutkan voting' : 'Buka event'}<ChevronRight size={17} aria-hidden /></Link>
           </div></li>;
       })}</ul>}
     </section>

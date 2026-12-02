@@ -48,8 +48,9 @@ describe.skipIf(process.env.VOTIFY_TEST_DB !== '1')('voting PostgreSQL', () => {
 
   it('membatasi event, kategori, kandidat dan akses hasil', async () => {
     await expect(getVoterEvent(voter, otherId, true)).rejects.toMatchObject(isStatus(404));
-    await expect(getResults(eventId, true)).rejects.toMatchObject(isStatus(409));
-    await expect(getResults(eventId, false)).rejects.toMatchObject(isStatus(404));
+    await expect(getResults(eventId, { role: 'ADMIN' })).resolves.toMatchObject({ totalBallots: 0 });
+    await expect(getResults(eventId, { role: 'VOTER', id: voter })).rejects.toMatchObject(isStatus(404));
+    await expect(getResults(eventId, { role: 'VOTER', id: users[3] })).rejects.toMatchObject(isStatus(404));
     await expect(submitBallot(eventId, voter)).rejects.toMatchObject(isStatus(400));
     await expect(saveAnswer(eventId, categoryId, voter, choose(own, a))).rejects.toMatchObject(isStatus(400));
     await expect(saveAnswer(eventId, categoryId, voter, choose(a, outsider))).rejects.toMatchObject(isStatus(400));
@@ -70,17 +71,19 @@ describe.skipIf(process.env.VOTIFY_TEST_DB !== '1')('voting PostgreSQL', () => {
     expect(await db.ballot.count({ where: { eventId, status: 'SUBMITTED' } })).toBe(1);
     await expect(saveAnswer(eventId, categoryId, voter, choose(a, c))).rejects.toMatchObject(isStatus(409));
     await saveAnswer(eventId, categoryId, second, choose(a, b));
+    await expect(getResults(eventId, { role: 'VOTER', id: voter })).resolves.toMatchObject({ totalBallots: 1, categories: [{ ranking: [{ votes: 1, names: expect.arrayContaining(['A', 'B']) }] }] });
+    await expect(getResults(eventId, { role: 'VOTER', id: second })).rejects.toMatchObject(isStatus(404));
   });
 
   it('menolak submission lewat batas, mengabaikan draft, dan mengekspor hasil', async () => {
     await db.event.update({ where: { id: eventId }, data: { endsAt: new Date(Date.now() - 1000) } });
     await expect(submitBallot(eventId, second)).rejects.toMatchObject(isStatus(409));
     await db.event.update({ where: { id: eventId }, data: { status: 'CLOSED' } });
-    const result = await getResults(eventId, true);
+    const result = await getResults(eventId, { role: 'ADMIN' });
     expect(result).toMatchObject({ totalParticipants: 2, totalBallots: 1, participationRate: 50 });
     expect(result.categories[0].ranking).toMatchObject([{ votes: 1, percentage: 100, rank: 1 }]);
     expect(await exportResults(eventId)).toContain('"WINNER","1"');
     await db.event.update({ where: { id: eventId }, data: { status: 'PUBLISHED' } });
-    expect(await getResults(eventId, false)).toEqual(result);
+    expect(await getResults(eventId, { role: 'VOTER', id: second })).toEqual(result);
   });
 });

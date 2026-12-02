@@ -47,7 +47,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
       const eventId = uuid.parse(id);
       if (path.length === 2 && method === 'PATCH') return json(await saveEvent(actor.id, await body(request, 100000), eventId));
       if (path.length === 3 && method === 'POST' && Object.hasOwn(statusCommands, action)) return json(await transitionEvent(actor.id, eventId, statusCommands[action as keyof typeof statusCommands]));
-      if (path.length === 3 && action === 'results' && method === 'GET') return json(await getResults(eventId, true));
+      if (path.length === 3 && action === 'results' && method === 'GET') return json(await getResults(eventId, { role: 'ADMIN' }));
       if (path.length === 3 && action === 'export' && method === 'GET') {
         return new Response(await exportResults(eventId), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="votify-${eventId}.csv"`, 'Cache-Control': 'no-store' } });
       }
