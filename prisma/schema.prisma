@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  VOTER
+  ADMIN
+}
+enum EventStatus {
+  DRAFT
+  SCHEDULED
+  OPEN
+  CLOSED
+  PUBLISHED
+  ARCHIVED
+}
+enum ResultsVisibility {
+  WINNERS
+  FULL
+}
+enum SelectionType {
+  SINGLE
+  MULTIPLE
+  PAIR
+}
+enum BallotStatus {
+  DRAFT
+  SUBMITTED
+}
+
+model User {
+  id                 String @id @default(uuid()) @db.Uuid
+  nim                String? @unique
+  adminUsername      String? @unique
+  name               String
+  passwordHash       String
+  role               Role @default(VOTER)
+  studyProgram       String?
+  cohort             String?
+  isActive           Boolean @default(true)
+  mustChangePassword Boolean @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  memberships        GroupMembership[]
+  events             Event[]
+  participations     EventParticipant[]
+  candidates         Candidate[]
+  ballots            Ballot[]
+  auditLogs          AuditLog[]
+  sessions           Session[]
+}
+
+model Session {
+  id        String @id
+  userId    String @db.Uuid
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RateLimit {
+  key       String @id
+  count     Int
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model Group {
+  id           String @id @default(uuid()) @db.Uuid
+  name         String @unique
+  description  String @default("")
+  createdAt    DateTime @default(now())
+  memberships  GroupMembership[]
+  participants EventParticipant[]
+  events       Event[]
+}
+
+model GroupMembership {
+  id        String @id @default(uuid()) @db.Uuid
+  userId    String @db.Uuid
+  groupId   String @db.Uuid
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  @@unique([userId, groupId])
+  @@index([groupId])
+}
+
+model Event {
+  id                String @id @default(uuid()) @db.Uuid
+  title             String
+  slug              String @unique
+  description       String
+  bannerUrl         String?
+  status            EventStatus @default(DRAFT)
+  startsAt          DateTime? @db.Timestamptz(3)
+  endsAt            DateTime? @db.Timestamptz(3)
+  timezone          String @default("Asia/Jakarta")
+  allowSelfVote     Boolean @default(false)
+  allowAbstain      Boolean @default(false)
+  resultsVisibility ResultsVisibility @default(WINNERS)
+  createdBy         String @db.Uuid
+  creator           User @relation(fields: [createdBy], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  groups            Group[]
+  participants      EventParticipant[]
+  categories        Category[]
+  candidates        Candidate[]
+  ballots           Ballot[]
+  @@index([status])
+}
+
+model EventParticipant {
+  id         String @id @default(uuid()) @db.Uuid
+  eventId    String @db.Uuid
+  userId     String @db.Uuid
+  groupId    String? @db.Uuid
+  isEligible Boolean @default(true)
+  event      Event @relation(fields: [eventId], references: [id])
+  user       User @relation(fields: [userId], references: [id])
+  group      Group? @relation(fields: [groupId], references: [id])
+  @@unique([eventId, userId])
+  @@index([userId])
+}
+
+model Category {
+  id            String @id @default(uuid()) @db.Uuid
+  eventId       String @db.Uuid
+  name          String
+  slug          String
+  description   String
+  icon          String
+  selectionType SelectionType
+  minSelections Int
+  maxSelections Int
+  sortOrder     Int
+  isRequired    Boolean @default(true)
+  event         Event @relation(fields: [eventId], references: [id])
+  candidates    CategoryCandidate[]
+  answers       BallotAnswer[]
+  @@unique([eventId, slug])
+  @@unique([id, eventId])
+}
+
+model Candidate {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  userId      String @db.Uuid
+  displayName String
+  photoUrl    String?
+  isActive    Boolean @default(true)
+  event       Event @relation(fields: [eventId], references: [id])
+  user        User @relation(fields: [userId], references: [id])
+  categories  CategoryCandidate[]
+  @@unique([eventId, userId])
+  @@unique([id, eventId])
+}
+
+model CategoryCandidate {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  categoryId  String @db.Uuid
+  candidateId String @db.Uuid
+  category    Category @relation(fields: [categoryId, eventId], references: [id, eventId], onDelete: Cascade)
+  candidate   Candidate @relation(fields: [candidateId, eventId], references: [id, eventId])
+  selections  VoteSelection[]
+  @@unique([categoryId, candidateId])
+  @@unique([categoryId, candidateId, eventId])
+  @@index([candidateId])
+}
+
+model Ballot {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  voterId     String @db.Uuid
+  status      BallotStatus @default(DRAFT)
+  submittedAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  event       Event @relation(fields: [eventId], references: [id])
+  voter       User @relation(fields: [voterId], references: [id])
+  answers     BallotAnswer[]
+  @@unique([eventId, voterId])
+  @@unique([id, eventId])
+  @@index([voterId])
+  @@index([eventId, status])
+}
+
+model BallotAnswer {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  ballotId    String @db.Uuid
+  categoryId  String @db.Uuid
+  isAbstained Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  ballot      Ballot @relation(fields: [ballotId, eventId], references: [id, eventId])
+  category    Category @relation(fields: [categoryId, eventId], references: [id, eventId])
+  selections  VoteSelection[]
+  @@unique([ballotId, categoryId])
+  @@unique([id, categoryId, eventId])
+  @@index([categoryId])
+}
+
+model VoteSelection {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  categoryId  String @db.Uuid
+  answerId    String @db.Uuid
+  candidateId String @db.Uuid
+  createdAt   DateTime @default(now())
+  answer      BallotAnswer @relation(fields: [answerId, categoryId, eventId], references: [id, categoryId, eventId])
+  eligibility CategoryCandidate @relation(fields: [categoryId, candidateId, eventId], references: [categoryId, candidateId, eventId])
+  @@unique([answerId, candidateId])
+  @@index([candidateId])
+  @@index([categoryId])
+}
+
+model AuditLog {
+  id         String @id @default(uuid()) @db.Uuid
+  actorId    String @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json @default("{}")
+  createdAt  DateTime @default(now())
+  actor      User @relation(fields: [actorId], references: [id])
+  @@index([createdAt])
+}

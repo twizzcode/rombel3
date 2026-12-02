@@ -1,0 +1,14 @@
+/node_modules/
+/.next/
+/.next-e2e/
+/generated/
+/.env*
+!/.env.example
+*.tsbuildinfo
+next-env.d.ts
+/test-results/
+/playwright-report/
+/coverage/
+/technofest-members.seed.json
+**/technofest-members.seed.json
+/private/
