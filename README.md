@@ -60,7 +60,7 @@ Jika Chromium bawaan Playwright tidak bisa dijalankan, gunakan Chromium sistem: 
 ## Deploy ke Vercel
 
 1. Buat PostgreSQL di Neon atau Supabase. Pakai URL pooled yang mendukung transaksi untuk `DATABASE_URL` web. Pakai URL langsung atau session pool untuk migrasi (`DIRECT_URL`). Gunakan TLS sesuai petunjuk penyedia.
-2. Atur proyek Vercel ke Node.js 24, preset Next.js, dan `APP_ORIGIN` ke URL HTTPS resmi. Untuk preview, gunakan database terpisah dan origin preview; jika `APP_ORIGIN` tidak disetel, origin fallback memakai `VERCEL_URL`.
+2. Atur proyek Vercel ke Node.js 24, preset Next.js, dan `APP_ORIGIN` ke URL HTTPS resmi. `vercel.json` menempatkan Functions di Singapura (`sin1`) agar dekat dengan Neon `ap-southeast-1`. Jika region database berubah, sesuaikan `regions` dan deploy ulang. Untuk preview, gunakan database terpisah dan origin preview; jika `APP_ORIGIN` tidak disetel, origin fallback memakai `VERCEL_URL`.
 3. Jalankan `npx prisma migrate deploy` dari CI atau mesin tepercaya sebelum merilis aplikasi. Jalankan seed privat secara terpisah dari mesin tepercaya. Jangan berikan password admin awal atau file seed ke runtime web.
 4. Deploy. Verifikasi login admin dan peserta, draft dari perangkat lain, batas jadwal, pengiriman final, dan publikasi hasil dengan akun uji.
 
